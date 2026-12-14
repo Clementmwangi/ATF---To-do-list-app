@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+node_modules/
+static/js/app.js
+static/css/app.css
+staticfiles/
+db.sqlite3
