@@ -5,8 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build:ts": "esbuild frontend/src/main.ts --bundle --outfile=static/js/app.js --minify",
-    "build:css": "npx @tailwindcss/cli -i ./frontend/src/input.css -o ./static/css/app.css --minify",
-    "build": "npm run build:ts && npm run build:css"
+    "build": "npm run build:ts"
   },
   "keywords": [],
   "author": "",

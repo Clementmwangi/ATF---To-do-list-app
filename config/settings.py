@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 import dj_database_url
 from dotenv import load_dotenv
@@ -72,10 +73,18 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": dj_database_url.config(
         default=os.getenv("DATABASE_URL"),
-        conn_max_age=600,  # Reuse open SSL DB connections for 10 mins to eliminate handshake lag
-        ssl_require=True,
+        conn_max_age=0 if "test" in sys.argv else 600,
+        ssl_require=not DEBUG,
     )
 }
+
+# Use fast local SQLite when running `python manage.py test` on laptop
+# GitHub Actions CI sets CI=true so it tests against the real Postgres 16 container
+if "test" in sys.argv and not os.getenv("CI"):
+    DATABASES["default"] = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "test_db.sqlite3",
+    }
 
 # Password Validation (prevents weak passwords on signup)
 AUTH_PASSWORD_VALIDATORS = [
