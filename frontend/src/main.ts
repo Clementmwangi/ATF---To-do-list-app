@@ -15,6 +15,7 @@ const state: AppState = {
 };
 
 let sortableInstance: Sortable | null = null;
+let justDoneId: string | null = null;
 
 // DOM References
 const listsNav = document.getElementById("lists-nav") as HTMLElement;
@@ -48,9 +49,7 @@ const mobileMenuBtn = document.getElementById("mobile-menu-btn") as HTMLButtonEl
 
 function showStatus(message: string, isError = false): void {
   statusBanner.textContent = message;
-  statusBanner.className = isError
-    ? "mb-4 rounded-lg px-4 py-2.5 text-sm font-medium bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800"
-    : "mb-4 rounded-lg px-4 py-2.5 text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800";
+  statusBanner.className = isError ? "banner banner-error" : "banner";
   statusBanner.classList.remove("hidden");
   window.setTimeout(() => statusBanner.classList.add("hidden"), 4000);
 }
@@ -82,19 +81,14 @@ function renderSidebar(): void {
     const isActive = list.id === state.activeListId;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.setAttribute("role", "tab");
-    btn.setAttribute("aria-selected", String(isActive));
-    btn.className = isActive
-      ? "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 cursor-pointer"
-      : "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 cursor-pointer";
+    btn.setAttribute("aria-current", String(isActive));
+    btn.className = "list-tab";
 
     const leftWrap = document.createElement("span");
-    leftWrap.className = "truncate pr-2 text-left";
     leftWrap.textContent = list.is_owner ? list.title : `${list.title} (Shared)`;
 
     const badge = document.createElement("span");
-    badge.className =
-      "shrink-0 inline-flex items-center justify-center px-2 py-0.5 text-xs rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300";
+    badge.className = "count";
     badge.textContent = String(list.open_count);
     badge.setAttribute("aria-label", `${list.open_count} open items`);
 
@@ -114,25 +108,17 @@ function renderFilterButtons(): void {
     const mode = btn.dataset.filter as FilterMode;
     const active = mode === state.filter;
     btn.setAttribute("aria-pressed", String(active));
-    btn.className = active
-      ? "filter-btn px-3 py-1 rounded-md text-xs font-semibold bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs cursor-pointer"
-      : "filter-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer";
   });
 }
 
 function createItemRow(list: TodoList, item: TodoItem): HTMLLIElement {
   const li = document.createElement("li");
   li.dataset.itemId = item.id;
-  li.className =
-    "group flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs transition";
-
-  // Left: Drag handle + Checkbox + Text + Due Date badge
-  const left = document.createElement("div");
-  left.className = "flex items-center gap-3 flex-1 min-w-0";
+  li.className = item.is_done ? "task done" : "task";
+  if (item.id === justDoneId) li.classList.add("just-done");
 
   const dragHandle = document.createElement("span");
-  dragHandle.className =
-    "drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 select-none px-0.5";
+  dragHandle.className = "drag-handle";
   dragHandle.textContent = "⠿";
   dragHandle.setAttribute("aria-hidden", "true");
   dragHandle.title = "Drag to reorder";
@@ -141,8 +127,7 @@ function createItemRow(list: TodoList, item: TodoItem): HTMLLIElement {
   checkbox.type = "checkbox";
   checkbox.checked = item.is_done;
   checkbox.setAttribute("aria-label", `Mark "${item.text}" as ${item.is_done ? "not done" : "done"}`);
-  checkbox.className =
-    "w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0";
+  checkbox.className = "check";
 
   checkbox.addEventListener("change", async () => {
     try {
@@ -150,7 +135,9 @@ function createItemRow(list: TodoList, item: TodoItem): HTMLLIElement {
       Object.assign(item, res.item);
       list.open_count = res.open_count;
       sortItemsInList(list);
+      justDoneId = item.is_done ? item.id : null;
       render();
+      justDoneId = null;
     } catch (err) {
       checkbox.checked = !checkbox.checked;
       showStatus((err as Error).message, true);
@@ -158,47 +145,41 @@ function createItemRow(list: TodoList, item: TodoItem): HTMLLIElement {
   });
 
   const textContainer = document.createElement("div");
-  textContainer.className = "flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 flex-1 min-w-0";
+  textContainer.className = "task-body";
 
   const textSpan = document.createElement("span");
   textSpan.textContent = item.text;
-  textSpan.className = item.is_done
-    ? "text-sm line-through text-slate-400 dark:text-slate-500 break-words"
-    : "text-sm text-slate-800 dark:text-slate-100 break-words";
+  textSpan.className = "task-text";
 
   textContainer.appendChild(textSpan);
 
   if (item.due_date) {
     const dueBadge = document.createElement("span");
     dueBadge.textContent = item.is_overdue ? `Overdue: ${item.due_date}` : `Due: ${item.due_date}`;
-    dueBadge.className = item.is_overdue
-      ? "inline-flex w-fit items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
-      : "inline-flex w-fit items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400";
+    dueBadge.className = item.is_overdue ? "due-tag late" : "due-tag";
     textContainer.appendChild(dueBadge);
   }
 
-  left.append(dragHandle, checkbox, textContainer);
-
   // Right: Edit & Delete buttons
   const actions = document.createElement("div");
-  actions.className = "flex items-center gap-1 shrink-0";
+  actions.className = "row";
 
   const editBtn = document.createElement("button");
   editBtn.type = "button";
   editBtn.textContent = "Edit";
   editBtn.setAttribute("aria-label", `Edit "${item.text}"`);
-  editBtn.className =
-    "px-2 py-1 rounded text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer";
+  editBtn.className = "btn-text";
 
   const startEditing = () => {
     const input = document.createElement("input");
     input.type = "text";
     input.value = item.text;
     input.maxLength = 500;
-    input.className =
-      "w-full rounded border border-indigo-500 bg-white dark:bg-slate-800 px-2 py-1 text-sm focus:outline-none";
+    input.className = "field";
 
+    let cancelled = false;
     const commitEdit = async () => {
+      if (cancelled) return;
       const trimmed = input.value.trim();
       if (!trimmed || trimmed === item.text) {
         render();
@@ -219,6 +200,7 @@ function createItemRow(list: TodoList, item: TodoItem): HTMLLIElement {
         e.preventDefault();
         commitEdit();
       } else if (e.key === "Escape") {
+        cancelled = true;
         render();
       }
     });
@@ -235,10 +217,9 @@ function createItemRow(list: TodoList, item: TodoItem): HTMLLIElement {
 
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
-  deleteBtn.textContent = "✕";
+  deleteBtn.textContent = "Delete";
   deleteBtn.setAttribute("aria-label", `Delete "${item.text}"`);
-  deleteBtn.className =
-    "px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer";
+  deleteBtn.className = "btn btn-danger btn-small";
 
   deleteBtn.addEventListener("click", async () => {
     try {
@@ -252,7 +233,7 @@ function createItemRow(list: TodoList, item: TodoItem): HTMLLIElement {
   });
 
   actions.append(editBtn, deleteBtn);
-  li.append(left, actions);
+  li.append(dragHandle, checkbox, textContainer, actions);
   return li;
 }
 
@@ -300,7 +281,7 @@ function render(): void {
   activeListView.classList.remove("hidden");
 
   activeListTitle.textContent = activeList.title;
-  activeListOpenBadge.textContent = `${activeList.open_count} open`;
+  activeListOpenBadge.textContent = String(activeList.open_count);
 
   if (!activeList.is_owner) {
     activeListMeta.textContent = `Shared by ${activeList.owner_email}`;
@@ -323,7 +304,7 @@ function render(): void {
   itemsListEl.innerHTML = "";
   if (visibleItems.length === 0) {
     const emptyMsg = document.createElement("li");
-    emptyMsg.className = "text-center py-10 text-sm text-slate-500 dark:text-slate-400";
+    emptyMsg.className = "no-tasks";
     emptyMsg.textContent =
       state.filter === "all"
         ? "No tasks in this list yet. Add one above!"
@@ -333,15 +314,18 @@ function render(): void {
     visibleItems.forEach((item) => {
       itemsListEl.appendChild(createItemRow(activeList, item));
     });
-    initSortable(activeList);
+    if (state.filter === "all") initSortable(activeList);
+    else sortableInstance?.option("disabled", true);
   }
+  itemsListEl.classList.toggle("can-sort", state.filter === "all");
 }
 
 function setupEventListeners(): void {
   // Dark Mode Toggle
   document.getElementById("theme-toggle")?.addEventListener("click", () => {
-    const isDark = document.documentElement.classList.toggle("dark");
-    localStorage.setItem("theme", isDark ? "dark" : "light");
+    const isLight = document.documentElement.classList.toggle("light");
+    document.documentElement.classList.toggle("dark", !isLight);
+    localStorage.setItem("theme", isLight ? "light" : "dark");
   });
 
   // Mobile Sidebar
@@ -367,7 +351,6 @@ function setupEventListeners(): void {
     }
   });
 
-  // Rename List
   // Rename List (Inline Title Editor)
   renameListBtn.addEventListener("click", () => {
     const activeList = getActiveList();
@@ -381,10 +364,11 @@ function setupEventListeners(): void {
     input.value = activeList.title;
     input.maxLength = 150;
     input.ariaLabel = "Rename list";
-    input.className =
-      "w-full rounded-lg border border-indigo-500 bg-white dark:bg-slate-800 px-2.5 py-1 text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500";
+    input.className = "field";
 
+    let cancelled = false;
     const saveRename = async () => {
+      if (cancelled) return;
       const nextTitle = input.value.trim();
       if (!nextTitle || nextTitle === activeList.title) {
         render();
@@ -406,6 +390,7 @@ function setupEventListeners(): void {
         e.preventDefault();
         saveRename();
       } else if (e.key === "Escape") {
+        cancelled = true;
         render();
       }
     });
